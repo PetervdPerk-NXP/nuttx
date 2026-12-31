@@ -50,6 +50,7 @@
 
 #define DEVIF_CB_DONT_FREE  (1 << 0)
 #define DEVIF_CB_PEND_FREE  (1 << 1)
+#define DEVIF_CB_ATTACHED   (1 << 2) /* Owned by its connection, not pooled */
 
 /****************************************************************************
  * Public Data
@@ -183,9 +184,56 @@ static void devif_callback_free(FAR struct net_driver_s *dev,
             }
         }
 
-      /* Free the callback structure */
+      /* Free the callback structure.  An attached callback is owned by its
+       * connection and does not go back to the pool.
+       */
 
-      mempool_release(&g_cbprealloc, cb);
+      if ((cb->free_flags & DEVIF_CB_ATTACHED) != 0)
+        {
+          memset(cb, 0, sizeof(*cb));
+        }
+      else
+        {
+          mempool_release(&g_cbprealloc, cb);
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: devif_callback_link
+ *
+ * Description:
+ *   Add a callback to the head of the device event list and to the tail of
+ *   the connection list.
+ *
+ ****************************************************************************/
+
+static void devif_callback_link(FAR struct net_driver_s *dev,
+                                FAR struct devif_callback_s *cb,
+                                FAR struct devif_callback_s **list_head,
+                                FAR struct devif_callback_s **list_tail)
+{
+  if (dev)
+    {
+      cb->nxtdev   = dev->d_devcb;
+      dev->d_devcb = cb;
+    }
+
+  if (list_head && list_tail)
+    {
+      cb->nxtconn  = NULL;
+      cb->prevconn = *list_tail;
+
+      if (*list_tail)
+        {
+          (*list_tail)->nxtconn = cb;
+        }
+      else
+        {
+          *list_head = cb;
+        }
+
+      *list_tail = cb;
     }
 }
 
@@ -298,41 +346,7 @@ devif_callback_alloc(FAR struct net_driver_s *dev,
   if (ret)
     {
       memset(ret, 0, sizeof(*ret));
-
-      /* Add the newly allocated instance to the head of the device event
-       * list.
-       */
-
-      if (dev)
-        {
-          ret->nxtdev  = dev->d_devcb;
-          dev->d_devcb = ret;
-        }
-
-      /* Add the newly allocated instance to the tail of the specified list */
-
-      if (list_head && list_tail)
-        {
-          ret->nxtconn = NULL;
-          ret->prevconn = *list_tail;
-
-          if (*list_tail)
-            {
-              /* If the list is not empty, add the item to the tail. */
-
-              (*list_tail)->nxtconn = ret;
-            }
-          else
-            {
-              /* If the list is empty, add the first item to the list. */
-
-              *list_head = ret;
-            }
-
-          /* Update the tail pointer */
-
-          *list_tail = ret;
-        }
+      devif_callback_link(dev, ret, list_head, list_tail);
     }
 #ifdef CONFIG_DEBUG_FEATURES
   else
@@ -342,6 +356,55 @@ devif_callback_alloc(FAR struct net_driver_s *dev,
 #endif
 
   return ret;
+}
+
+/****************************************************************************
+ * Name: devif_callback_attach
+ *
+ * Description:
+ *   Attach a callback that is owned by the caller, instead of allocating
+ *   one from the pool.
+ *
+ *   The pool is shared by all sockets.  A callback that a connection keeps
+ *   for as long as it exists, like its send callback, is better owned by the
+ *   connection: a few connections could otherwise hold the whole pool, and
+ *   the recv() or poll() of any other socket could then never get one.
+ *
+ *   The callback is freed with the usual free functions, which detach it
+ *   without returning it to the pool.
+ *
+ * Input Parameters:
+ *   dev       - The device the callback is for, or NULL
+ *   cb        - The callback, owned by the caller and not attached
+ *   list_head - The head of the connection list to add the callback to
+ *   list_tail - The tail of the connection list
+ *
+ * Returned Value:
+ *   cb on success, NULL if the device is no longer valid.
+ *
+ * Assumptions:
+ *   This function is called with the lock of the connection and device.
+ *
+ ****************************************************************************/
+
+FAR struct devif_callback_s *
+devif_callback_attach(FAR struct net_driver_s *dev,
+                      FAR struct devif_callback_s *cb,
+                      FAR struct devif_callback_s **list_head,
+                      FAR struct devif_callback_s **list_tail)
+{
+  if (dev && !netdev_verify(dev))
+    {
+      nwarn("WARNING: Device verification failed during callback attach\n");
+      return NULL;
+    }
+
+  DEBUGASSERT((cb->free_flags & DEVIF_CB_ATTACHED) == 0);
+
+  memset(cb, 0, sizeof(*cb));
+  cb->free_flags = DEVIF_CB_ATTACHED;
+  devif_callback_link(dev, cb, list_head, list_tail);
+  return cb;
 }
 
 /****************************************************************************

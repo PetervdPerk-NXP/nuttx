@@ -40,6 +40,8 @@
 #include <nuttx/net/udp.h>
 #include <nuttx/mm/iob.h>
 
+#include "devif/devif.h"
+
 #ifdef CONFIG_NET_UDP_NOTIFIER
 #  include <nuttx/wqueue.h>
 #endif
@@ -193,6 +195,7 @@ struct udp_conn_s
   /* Callback instance for UDP sendto() */
 
   FAR struct devif_callback_s *sndcb;
+  struct devif_callback_s      sndcb_buf; /* Storage of sndcb */
 #endif
 
 #ifdef CONFIG_NET_IGMP

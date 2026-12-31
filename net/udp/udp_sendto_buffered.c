@@ -294,7 +294,9 @@ static int sendto_next_transfer(FAR struct udp_conn_s *conn)
   conn_dev_lock(&conn->sconn, dev);
   if (conn->sndcb == NULL)
     {
-      conn->sndcb = udp_callback_alloc(dev, conn);
+      conn->sndcb = devif_callback_attach(dev, &conn->sndcb_buf,
+                                          &conn->sconn.s_list,
+                                          &conn->sconn.s_listtail);
     }
 
   /* Test if the callback has been allocated */

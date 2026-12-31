@@ -328,6 +328,26 @@ FAR struct devif_callback_s *
                        FAR struct devif_callback_s **list_tail);
 
 /****************************************************************************
+ * Name: devif_callback_attach
+ *
+ * Description:
+ *   Attach a callback that is owned by the caller (for example embedded in
+ *   a connection) instead of allocating one from the pool.  Use it for
+ *   callbacks that are kept for the lifetime of a connection.  It is freed
+ *   with the usual free functions, which do not return it to the pool.
+ *
+ * Assumptions:
+ *   This function is called with the lock of the connection and device.
+ *
+ ****************************************************************************/
+
+FAR struct devif_callback_s *
+devif_callback_attach(FAR struct net_driver_s *dev,
+                      FAR struct devif_callback_s *cb,
+                      FAR struct devif_callback_s **list_head,
+                      FAR struct devif_callback_s **list_tail);
+
+/****************************************************************************
  * Name: devif_conn_callback_free
  *
  * Description:

@@ -1269,7 +1269,9 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
 
       if (conn->sndcb == NULL)
         {
-          conn->sndcb = tcp_callback_alloc(conn);
+          conn->sndcb = devif_callback_attach(conn->dev, &conn->sndcb_buf,
+                                              &conn->sconn.s_list,
+                                              &conn->sconn.s_listtail);
 
           /* Test if the callback has been allocated */
 

@@ -41,6 +41,8 @@
 #include <nuttx/net/tcp.h>
 #include <nuttx/wqueue.h>
 
+#include "devif/devif.h"
+
 #ifdef NET_TCP_HAVE_STACK
 
 /****************************************************************************
@@ -499,6 +501,7 @@ struct tcp_conn_s
 
   FAR struct devif_callback_s *connevents;
   FAR struct devif_callback_s *connevents_tail;
+  struct devif_callback_s      moncb;     /* Storage of the monitor callback */
 
   /* Reference to TCP shutdown/close callback instance */
 
@@ -510,6 +513,7 @@ struct tcp_conn_s
   /* Callback instance for TCP send() */
 
   FAR struct devif_callback_s *sndcb;
+  struct devif_callback_s      sndcb_buf; /* Storage of sndcb */
 #endif
 
   /* accept() is called when the TCP logic has created a connection

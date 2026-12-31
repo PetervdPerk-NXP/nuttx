@@ -336,9 +336,9 @@ int tcp_start_monitor(FAR struct socket *psock)
    * the network goes down.
    */
 
-  cb = devif_callback_alloc(conn->dev,
-                            &conn->connevents,
-                            &conn->connevents_tail);
+  cb = devif_callback_attach(conn->dev, &conn->moncb,
+                             &conn->connevents,
+                             &conn->connevents_tail);
   if (cb != NULL)
     {
       cb->event = tcp_monitor_event;
